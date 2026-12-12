@@ -19,3 +19,24 @@ def to_float(byte):
         return 0.0
     value = (mant / 16) * (2 ** (exp - 4))
     return -value if sign else value
+
+
+def add(a, b):
+    """İki 8 bitlik kayan noktalı sayıyı toplar."""
+    sa, ea, ma = decode(a)
+    sb, eb, mb = decode(b)
+
+    # sıfır durumları
+    if ma == 0 and mb == 0:
+        return 0
+    if ma == 0:
+        ea = eb
+    if mb == 0:
+        eb = ea
+
+    # hizala: küçük üslü sayının mantisi sağa kayar
+    exp = max(ea, eb)
+    ma = ma >> (exp - ea)
+    mb = mb >> (exp - eb)
+
+    return exp, ma, mb    # GEÇİCİ, test için
