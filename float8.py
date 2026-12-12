@@ -39,21 +39,6 @@ def add(a, b):
     ma = ma >> (exp - ea)
     mb = mb >> (exp - eb)
 
-        # topla veya çıkar
-    if sa == sb:
-        sign = sa
-        m = ma + mb
-    elif ma >= mb:
-        sign = sa
-        m = ma - mb
-    else:
-        sign = sb
-        m = mb - ma
-    if m == 0:
-        return 0
-
-    return sign, exp, m    # GEÇİCİ, test için
-
     # topla veya çıkar
     if sa == sb:
         sign = sa
@@ -66,5 +51,13 @@ def add(a, b):
         m = mb - ma
     if m == 0:
         return 0
+
+    # normalleştir
+    while m >= 16:
+        m = m >> 1
+        exp = exp + 1
+    while m < 8:
+        m = m << 1
+        exp = exp - 1
 
     return sign, exp, m    # GEÇİCİ, test için
