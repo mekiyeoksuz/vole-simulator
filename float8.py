@@ -1,5 +1,9 @@
 # float8.py
-# float8.py
+class FloatOverflow(Exception):
+    """Gerçek üs 3'ü aştığında fırlatılır."""
+    pass
+
+
 def decode(byte):
     """Bir baytı (işaret, üs, mantis) olarak ayırır."""
     sign = (byte >> 7) & 0b1
@@ -11,6 +15,7 @@ def decode(byte):
 def encode(sign, exp, mant):
     """İşaret, üs ve mantisi tek bir bayta birleştirir."""
     return (sign << 7) | (exp << 4) | mant
+
 
 def to_float(byte):
     """Yalnızca yazdırma için: baytı Python float'ına çevirir."""
@@ -60,4 +65,10 @@ def add(a, b):
         m = m << 1
         exp = exp - 1
 
-    return sign, exp, m    # GEÇİCİ, test için
+    # sınırlar
+    if exp > 7:
+        raise FloatOverflow()
+    if exp < 0:
+        return 0
+
+    return encode(sign, exp, m)
