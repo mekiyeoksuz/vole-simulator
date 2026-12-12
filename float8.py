@@ -40,3 +40,18 @@ def add(a, b):
     mb = mb >> (exp - eb)
 
     return exp, ma, mb    # GEÇİCİ, test için
+
+    # topla veya çıkar
+    if sa == sb:
+        sign = sa
+        m = ma + mb
+    elif ma >= mb:
+        sign = sa
+        m = ma - mb
+    else:
+        sign = sb
+        m = mb - ma
+    if m == 0:
+        return 0
+
+    return sign, exp, m    # GEÇİCİ, test için
