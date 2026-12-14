@@ -50,7 +50,7 @@ if args.trace:
         print(line)
 
 print("\nFINAL STATE")
-print(f"Stop reason: {cpu.halt_reason}")
+print(cpu.halt_reason)
 
 print(f"PC: {cpu.PC:02X}")
 
