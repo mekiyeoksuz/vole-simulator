@@ -40,15 +40,7 @@ initial_memory = memory.cells.copy()
 cpu.run()
 
 print("\nFINAL STATE")
-
-if cpu.steps > cpu.MAX_STEPS:
-    print("Stop reason: STEP LIMIT REACHED")
-elif cpu.IR[0] == "C":
-    print("Stop reason: HALT instruction")
-elif cpu.IR[0] == "0":
-    print("Stop reason: INVALID INSTRUCTION")
-else:
-    print("Stop reason: Program stopped")
+print(f"Stop reason: {cpu.halt_reason}")
 
 print(f"PC: {cpu.PC:02X}")
 
