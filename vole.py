@@ -39,6 +39,16 @@ initial_memory = memory.cells.copy()
 
 cpu.run()
 
+
+print("\nOUTPUT")
+for output in cpu.outputs:
+    print(output)
+
+if args.trace:
+    print("\nTRACE")
+    for line in cpu.trace_lines:
+        print(line)
+
 print("\nFINAL STATE")
 print(f"Stop reason: {cpu.halt_reason}")
 
