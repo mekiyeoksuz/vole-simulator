@@ -3,9 +3,13 @@ class Memory:
         self.cells = [0] * 256
 
     def read(self, address):
+        if not 0 <= address < 256:
+            raise ValueError("Geçersiz bellek adresi")
         return self.cells[address]
 
     def write(self, address, value):
+        if not 0 <= address < 256:
+            raise ValueError("Geçersiz bellek adresi")
         self.cells[address] = value
 
     
@@ -46,11 +50,11 @@ class Memory:
                 errors.append(f"Satır {line_number}: Geçersiz veri uzunluğu")
                 continue
 
-            try:
-                number = int(value, 16)
-            except ValueError:
+            if any(c not in "0123456789ABCDEFabcdef" for c in value):
                 errors.append(f"Satır {line_number}: Geçersiz onaltılık veri")
                 continue
+
+            number = int(value, 16)
 
             if len(value) == 2:
                 self.cells[address] = number
@@ -61,6 +65,10 @@ class Memory:
 
                 self.cells[address] = int(value[:2], 16)
                 self.cells[address + 1] = int(value[2:], 16)
+
+        if errors:
+            self.clear()
+
 
         return errors
 
