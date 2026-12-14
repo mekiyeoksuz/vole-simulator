@@ -1,3 +1,4 @@
+import float8
 class CPU:
 
     MEMORY_SIZE = 256   #bellek 256 hücreden oluşuyor.
@@ -13,6 +14,10 @@ class CPU:
         self.steps = 0
         self.overflow = False
         self.trace_enabled = False
+        self.outputs = []
+        self.trace_lines = []
+        self.halt_reason = ""
+        self.current_pc = 0
 
     def fetch(self):
         
@@ -33,8 +38,19 @@ class CPU:
         return opcode, r, s, t
 
     def execute(self, opcode, r, s, t):
-        
-        if opcode == 4:
+        if opcode == 1:
+            address = (s << 4) | t
+            self.registers[r] = self.memory.read(address)
+
+        elif opcode == 2:
+            value = (s << 4) | t
+            self.registers[r] = value
+
+        elif opcode == 3:
+            address = (s << 4) | t
+            self.memory.write(address, self.registers[r])
+
+        elif opcode == 4:
             self.registers[t] = self.registers[s]
         elif opcode == 5:
             value_s = self.registers[s]
@@ -49,6 +65,9 @@ class CPU:
             result = value_s + value_t
             self.overflow = result < -128 or result > 127
             self.registers[r] = result & 0xFF
+
+        elif opcode == 6:
+            self.registers[r] = float8.add(self.registers[s], self.registers[t])
         elif opcode == 7:
             self.registers[r] = self.registers[s] | self.registers[t]
         elif opcode == 8:
@@ -66,55 +85,133 @@ class CPU:
                 self.PC = int(self.IR[2:4], 16)
         elif opcode == 12:
             self.halted = True
+
+        elif opcode == 13:
+            address = self.registers[s]
+            self.registers[r] = self.memory.read(address)
+
+        elif opcode == 14:
+            address = self.registers[s]
+            self.memory.write(address, self.registers[r])
+
+        elif opcode == 15:
+            value = self.registers[r]
+
+            if t == 0:
+                self.outputs.append(f"{value:02X}")
+
+            elif t == 1:
+                if value >= 128:
+                    value -= 256
+                self.outputs.append(str(value))
+
+            elif t == 2:
+                self.outputs.append(chr(value))
+
+            elif t == 3:
+                self.outputs.append(str(float8.to_float(value)))
+
+            else:
+                 raise ValueError("Invalid output mode")
         else:
-            pass
+            raise ValueError(f"INVALID OPCODE: {opcode}")
 
     def run(self):
         while not self.halted:
-            self.steps += 1     #her tekrarda adım sayısını 1 arttır.
 
-            if self.steps > self.MAX_STEPS:
+            if self.steps >= self.MAX_STEPS:
                 self.halted = True
-                print("STEP LIMIT REACHED")   #1000 adım sınırına ulaşıldı.
+                self.halt_reason = "STEP LIMIT REACHED"
+                self.current_pc = self.PC
                 break
 
+            self.steps += 1
+
             instruction_pc = self.PC
+            self.current_pc = instruction_pc
+
             self.fetch()
             opcode, r, s, t = self.decode()
 
+            description = self.disassemble(opcode, r, s, t)
+
             if opcode == 0:
-                print(f"INVALID INSTRUCTION at PC={instruction_pc:02X}")
                 self.halted = True
                 self.PC = instruction_pc
+                self.halt_reason = f"INVALID INSTRUCTION at PC={instruction_pc:02X}"
+                self.current_pc = instruction_pc
+
+                if self.trace_enabled:
+                    self.trace_lines.append(
+                        f"{self.steps:04d} | PC={instruction_pc:02X} | IR={self.IR} | {description}"
+                    )
                 break
 
-            description = self.disassemble(opcode, r, s, t)
             self.overflow = False
             old_registers = self.registers.copy()
-            self.execute(opcode, r, s, t)
-            
-            if self.halted:
+            old_pc = self.PC
+
+            try:
+                self.execute(opcode, r, s, t)
+
+            except float8.FloatOverflow:
+                self.halted = True
                 self.PC = instruction_pc
-            
-            changes =[]
-            
+                self.halt_reason = f"FLOAT OVERFLOW at PC={instruction_pc:02X}"
+                self.current_pc = instruction_pc
+
+            except ValueError as error:
+                self.halted = True
+                self.PC = instruction_pc
+                self.halt_reason = f"INVALID INSTRUCTION at PC={instruction_pc:02X}: {error}"
+                self.current_pc = instruction_pc
+
+
+            if self.halted and opcode != 12:
+                break
+            if opcode == 12:
+
+                self.halted = True
+                self.PC = instruction_pc
+                self.halt_reason = f"HALT at PC={instruction_pc:02X}"
+                self.current_pc = instruction_pc
+
+            pc_changed = self.PC != old_pc
+
+            changes = []
+
             for i in range(16):
                 if old_registers[i] != self.registers[i]:
-                    changes.append(f"R{i:X}={self.registers[i]:02X}")
+                    changes.append(
+                        f"R{i:X}={self.registers[i]:02X}"
+                    )
+
             changes_text = ", ".join(changes)
-                    
+
+            if pc_changed:
+                changes_text += f" | PC={self.PC:02X}"
+
             if self.overflow:
                 changes_text += " | OVERFLOW"
-                
 
             if self.trace_enabled:
-                self.trace(instruction_pc, self.IR, description, changes_text)
+                self.trace_lines.append(
+                    f"{self.steps:04d} | PC={instruction_pc:02X} | IR={self.IR} | {description} | {changes_text}"
+                )
 
     def disassemble(self, opcode, r, s, t):
-        if opcode == 4:
+        if opcode == 1:
+            return f"LOAD R{r} FROM MEMORY[{s:X}{t:X}]"
+        elif opcode == 2:
+            return f"LOAD R{r} WITH {s:X}{t:X}"
+        elif opcode == 3:
+            return f"STORE R{r} TO MEMORY[{s:X}{t:X}]"
+        elif opcode == 4:
             return f"MOVE R{t} = R{s}"
         elif opcode == 5:
             return f"ADD R{r} = R{s} + R{t}"
+        elif opcode ==6:
+            return f"FLOAT ADD R{r} = R{s} + R{t}"
         elif opcode == 7:
             return f"OR R{r} = R{s} OR R{t}"
         elif opcode == 8:
@@ -127,6 +224,12 @@ class CPU:
             return f"JUMP R{r} == R0 TO {self.IR[2:4]}"
         elif opcode == 12:
             return "HALT"
+        elif opcode == 13:
+              return f"LOAD INDIRECT R{r} FROM ADDRESS IN R{s}"
+        elif opcode == 14:
+              return f"STORE INDIRECT R{r} TO ADDRESS IN R{s}"
+        elif opcode == 15:
+              return f"OUTPUT R{r}, MODE {t:X}"
         else:
             return f"TANINMAYAN KOMUT: {opcode}"
             
