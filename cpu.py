@@ -1,13 +1,13 @@
 import float8
 class CPU:
 
-    MEMORY_SIZE = 256   #bellek 256 hücreden oluşuyor.
-    MAX_STEPS = 1000    #program en fazla 1000 adım çalışabilir.
+    MEMORY_SIZE = 256        #bellek 256 hücreden oluşuyor.
+    MAX_STEPS = 1000         #program en fazla 1000 adım çalışabilir.
 
     def __init__(self, memory):
         
         self.memory = memory
-        self.registers = [0] * 16  #16 tane yazmaç oluşturduk ve hepsinin başlangıç değerini 0 yaptık.
+        self.registers = [0] * 16       #16 tane yazmaç oluşturduk ve hepsinin başlangıç değerini 0 yaptık.
         self.PC = 0
         self.IR = "0000"
         self.halted = False
@@ -23,7 +23,7 @@ class CPU:
         
         first_byte = self.memory.read(self.PC)
         second_byte = self.memory.read((self.PC+1) % 256)
-        self.IR = f"{first_byte:02X}{second_byte:02X}"  #2 baytı birleştirerek 4 basamaklı komut oluşturuyoruz.
+        self.IR = f"{first_byte:02X}{second_byte:02X}"       #2 baytı birleştirerek 4 basamaklı komut oluşturuyoruz.
         self.PC = (self.PC + 2) % 256
 
         return self.IR
@@ -38,63 +38,70 @@ class CPU:
         return opcode, r, s, t
 
     def execute(self, opcode, r, s, t):
-        if opcode == 1:
-            address = (s << 4) | t
+        if opcode == 1:                 #LOAD komutu, bellekten veri okuma
+            address = (s << 4) | t      #s değerini 4 bit sola kaydırır
             self.registers[r] = self.memory.read(address)
 
-        elif opcode == 2:
+        elif opcode == 2:               #LOAD komutu
             value = (s << 4) | t
             self.registers[r] = value
 
-        elif opcode == 3:
+        elif opcode == 3:               #STORE komutu,registerdeki veriyi belleğe yazar
             address = (s << 4) | t
             self.memory.write(address, self.registers[r])
 
-        elif opcode == 4:
+        elif opcode == 4:                          #MOVE komutu,s registerindeki komutu t registerine kopyalar
             self.registers[t] = self.registers[s]
+            
         elif opcode == 5:
             value_s = self.registers[s]
             value_t = self.registers[t]
 
-            if value_s >= 128:
-                value_s -= 256
+            if value_s >= 128:         #Bilgisayar sayıları 8 bit olarak  saklıyor.
+                value_s -= 256         #128 ve üzerindeki sayıları negatife çeviriyoruz.
 
             if value_t >= 128:
                 value_t -= 256
 
             result = value_s + value_t
-            self.overflow = result < -128 or result > 127
-            self.registers[r] = result & 0xFF
+            self.overflow = result < -128 or result > 127    #Bu aralığın dışında taşma oluyor.
+            self.registers[r] = result & 0xFF                #Sonucu 8 bit şeklinde saklıyor.
 
         elif opcode == 6:
-            self.registers[r] = float8.add(self.registers[s], self.registers[t])
-        elif opcode == 7:
+            self.registers[r] = float8.add(self.registers[s], self.registers[t])  #Bu komut 8 bitlik kayan noktalı sayı biçiminde çalışıyor.
+            
+        elif opcode == 7:       #OR komutu
             self.registers[r] = self.registers[s] | self.registers[t]
-        elif opcode == 8:
+            
+        elif opcode == 8:       #AND komutu
             self.registers[r] = self.registers[s] & self.registers[t]
-        elif opcode == 9:
+            
+        elif opcode == 9:       #XOR komutu
             self.registers[r] = self.registers[s] ^ self.registers[t]
-        elif opcode == 10:
+            
+        elif opcode == 10:     #ROTATE 
             value = self.registers[r]
-            count = t % 8
+            count = t % 8               #8'e bölümünden kalan kadar döndürüyoruz.
             
             if count != 0:
-                self.registers[r] = ((value >> count) |(value << (8 - count))) & 0xFF
-        elif opcode == 11:
+                self.registers[r] = ((value >> count) | (value << (8 - count))) & 0xFF
+                
+        elif opcode == 11:     #JUMP komutu
             if self.registers[r] == self.registers[0]:
-                self.PC = int(self.IR[2:4], 16)
-        elif opcode == 12:
+                self.PC = int(self.IR[2:4], 16)  #normal sıra yerine belirtilen adresten devam ediliyor. 
+                
+        elif opcode == 12:    #HALT komutu
             self.halted = True
 
-        elif opcode == 13:
+        elif opcode == 13:  #D kısmı
             address = self.registers[s]
             self.registers[r] = self.memory.read(address)
 
-        elif opcode == 14:
+        elif opcode == 14:  #E kısmı
             address = self.registers[s]
             self.memory.write(address, self.registers[r])
 
-        elif opcode == 15:
+        elif opcode == 15:  #F kısmı
             value = self.registers[r]
 
             if t == 0:
@@ -103,7 +110,7 @@ class CPU:
             elif t == 1:
                 if value >= 128:
                     value -= 256
-                self.outputs.append(str(value))
+                self.outputs.append(str(value))               # t çıktının hangi türde gösterileceğini ifade ediyor.
 
             elif t == 2:
                 self.outputs.append(chr(value))
@@ -112,16 +119,16 @@ class CPU:
                 self.outputs.append(str(float8.to_float(value)))
 
             else:
-                 raise ValueError("Invalid output mode")
+                 raise ValueError("Invalid output mode")      # geçersiz çıktı
         else:
-            raise ValueError(f"INVALID OPCODE: {opcode}")
+            raise ValueError(f"INVALID OPCODE: {opcode}")     # tanımlanmamış opcode gelirse yine hata veriyor.
 
     def run(self):
         while not self.halted:
 
             if self.steps >= self.MAX_STEPS:
                 self.halted = True
-                self.halt_reason = "STEP LIMIT REACHED"
+                self.halt_reason = "STEP LIMIT REACHED"       #durma nedeni kaydediliyor.
                 self.current_pc = self.PC
                 break
 
@@ -176,9 +183,8 @@ class CPU:
                 self.halt_reason = f"HALT at PC={instruction_pc:02X}"
                 self.current_pc = instruction_pc
 
-            pc_changed = self.PC != old_pc
-
-            changes = []
+            pc_changed = self.PC != old_pc      # işlem öncesi ve işlem sonrası pc değerleri karşılaştırılıyor.
+            changes = []                        
 
             for i in range(16):
                 if old_registers[i] != self.registers[i]:
@@ -199,7 +205,7 @@ class CPU:
                     f"{self.steps:04d} | PC={instruction_pc:02X} | IR={self.IR} | {description} | {changes_text}"
                 )
 
-    def disassemble(self, opcode, r, s, t):
+    def disassemble(self, opcode, r, s, t):                  #trace çıktısında komutları anlaşılır bir şekilde göstermemizi sağlıyor.
         if opcode == 1:
             return f"LOAD R{r} FROM MEMORY[{s:X}{t:X}]"
         elif opcode == 2:
@@ -235,19 +241,4 @@ class CPU:
             
     def trace(self, instruction_pc, instruction, description, changes):
         print(f"{self.steps:04d} | PC={instruction_pc:02X} | IR={instruction} | {description} | {changes}")
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
-        
         
